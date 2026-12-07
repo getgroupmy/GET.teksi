@@ -177,7 +177,11 @@ jobs:
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           xcrun simctl launch "$SIM" "$IOS_APP_ID"
           sleep 30
-          xcrun simctl io "$SIM" screenshot ios.png
+          # A device with two screens (iPhone Duo) needs one named; the
+          # screenshot is a nicety, so it never fails the job.
+          xcrun simctl io "$SIM" screenshot ios.png 2>/dev/null \
+            || xcrun simctl io "$SIM" screenshot --display=1 ios.png \
+            || echo "No screenshot taken"
           if ! xcrun simctl spawn "$SIM" launchctl list | grep -q "$IOS_APP_ID"; then
             echo "App is not running 30s after launch"; exit 1
           fi
