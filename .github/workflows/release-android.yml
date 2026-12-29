@@ -28,7 +28,7 @@ env:
 jobs:
   release:
     name: Build a signed bundle
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, pc-linux]
 
     steps:
       - uses: actions/checkout@v4
