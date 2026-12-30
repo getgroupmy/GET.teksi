@@ -32,10 +32,13 @@ env:
 jobs:
   release:
     name: Build and ${{ inputs.destination }}
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, m4pro]
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Find Homebrew's CocoaPods
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
 
       # Fail here, in one second, rather than eight minutes into a build that
       # was never going to be signable. A missing secret is the most likely
@@ -79,9 +82,8 @@ jobs:
       - run: flutter pub get
 
       # A keychain of its own, deleted in the final step whatever happens. The
-      # runner is thrown away afterwards either way; this is so a failure
-      # halfway through does not leave a signing identity unlocked in a
-      # keychain some later step could reach.
+      # Mac is kept between runs and shared with other repositories, so a
+      # failure halfway through must not leave a signing identity behind.
       - name: Import the signing certificate
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -89,6 +91,7 @@ jobs:
         run: |
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
           echo "$CERT" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -107,12 +110,11 @@ jobs:
             $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/certificate.p12"
 
-          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
           # Proves an identity actually landed. An import that quietly brought
           # in nothing usable would otherwise surface much later, as a signing
           # error about a profile.
-          security find-identity -v -p codesigning "$KEYCHAIN" | tee /tmp/identities
-          grep -q "1)" /tmp/identities || {
+          security find-identity -v -p codesigning "$KEYCHAIN" | tee "$RUNNER_TEMP/identities"
+          grep -q "1)" "$RUNNER_TEMP/identities" || {
             echo "::error::No code signing identity in the imported certificate."
             exit 1
           }
@@ -261,7 +263,12 @@ jobs:
 
       - name: Clean up the signing material
         if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
         run: |
           security delete-keychain "$KEYCHAIN" 2>/dev/null || true
           rm -f "$PROFILE_PATH"
-          rm -f ~/.appstoreconnect/private_keys/*.p8
+          # Only the key this run wrote: the folder is the Mac's own.
+          if [ -n "$ASC_KEY_ID" ]; then
+            rm -f ~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8
+          fi
