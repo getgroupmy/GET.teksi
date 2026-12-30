@@ -17,9 +17,15 @@ env:
 jobs:
   analyze:
     name: Analyze, format and test
-    runs-on: [self-hosted, pc-linux]
+    # Our Mac mini with the most spare time (mac-mini-getride). Times are
+    # tested in UTC, as on the other machines; the Mac itself is not on UTC.
+    runs-on: [self-hosted, macOS, ARM64, flutter-tests]
+    env:
+      TZ: UTC
     steps:
       - uses: actions/checkout@v4
+      - name: Use Homebrew's tools, not the older ones macOS carries
+        run: echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -35,6 +41,12 @@ jobs:
 
       - name: Test
         run: flutter test --reporter expanded
+
+  edge-functions:
+    name: Edge function tests
+    runs-on: [self-hosted, pc-linux]
+    steps:
+      - uses: actions/checkout@v4
 
       # The push Edge Function is TypeScript on Deno in production. Node 22
       # runs it here unchanged: the code under test is Web Crypto and fetch,
