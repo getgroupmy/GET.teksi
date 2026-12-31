@@ -182,7 +182,10 @@ jobs:
           xcrun simctl io "$SIM" screenshot ios.png 2>/dev/null \
             || xcrun simctl io "$SIM" screenshot --display=1 ios.png \
             || echo "No screenshot taken"
-          if ! xcrun simctl spawn "$SIM" launchctl list | grep -q "$IOS_APP_ID"; then
+          # The whole list first, then the search: piped, grep stops at the app
+          # and the list can die of a broken pipe, which read as "not running".
+          running=$(xcrun simctl spawn "$SIM" launchctl list)
+          if ! grep -qF "$IOS_APP_ID" <<<"$running"; then
             echo "App is not running 30s after launch"; exit 1
           fi
 
