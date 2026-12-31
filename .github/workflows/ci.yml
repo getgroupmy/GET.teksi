@@ -112,8 +112,10 @@ jobs:
 
       # --no-web-resources-cdn bundles CanvasKit rather than fetching it from
       # gstatic, which is blocked on some networks and in mainland China.
+      # --no-wasm-dry-run skips a WebAssembly trial compile: we ship JavaScript
+      # only, its output is thrown away, and it takes gigabytes of memory.
       - name: Build
-        run: flutter build web --release --no-web-resources-cdn
+        run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
 
       # The loader always carries the gstatic URL as a fallback branch, so its
       # mere presence proves nothing. What matters is the build config: with
